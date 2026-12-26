@@ -1,0 +1,13 @@
+CREATE TABLE authors(author_id integer PRIMARY KEY, first_name varchar(50) NOT NULL, last_name varchar(50) NOT NULL);
+CREATE TABLE publisher(publisher_id integer PRIMARY KEY, name varchar(50) NOT NULL UNIQUE);
+CREATE TABLE categories(category_id integer PRIMARY KEY, name varchar(50) NOT NULL UNIQUE);
+CREATE TABLE members(member_id INT PRIMARY KEY, email VARCHAR(50) UNIQUE, first_name VARCHAR(50), last_name VARCHAR(50));
+CREATE TABLE staff(staff_id INT PRIMARY KEY, first_name VARCHAR(50), last_name VARCHAR(50));
+CREATE TABLE locations(location_id INT PRIMARY KEY, shelf VARCHAR(20) NOT NULL);
+CREATE TABLE books(book_id integer PRIMARY KEY, isbn BIGINT UNIQUE NOT NULL, title varchar(255) NOT NULL, publisher_id INT, FOREIGN KEY (publisher_id) REFERENCES publisher(publisher_id));
+CREATE TABLE writes (book_id INT NOT NULL, author_id INT NOT NULL, PRIMARY KEY (book_id, author_id), FOREIGN KEY (book_id) REFERENCES books(book_id), FOREIGN KEY (author_id) REFERENCES authors(author_id));
+CREATE TABLE copies(copy_id INT PRIMARY KEY, status VARCHAR(20) DEFAULT 'available' CHECK (status IN ('available','borrowed','lost','damaged')), barcode VARCHAR(50) UNIQUE NOT NULL, book_id INT NOT NULL, location_id INT, FOREIGN KEY (book_id) REFERENCES books(book_id), FOREIGN KEY (location_id) REFERENCES locations(location_id));
+CREATE TABLE loans (loan_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, borrows_date DATE NOT NULL, deadline DATE NOT NULL, return_date DATE, member_id INT NOT NULL, copy_id INT NOT NULL, processed_by_staff_id INT NOT NULL, FOREIGN KEY (member_id) REFERENCES members(member_id), FOREIGN KEY (copy_id) REFERENCES copies(copy_id), FOREIGN KEY (processed_by_staff_id) REFERENCES staff(staff_id));
+CREATE TABLE penalties(penalty_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, amount NUMERIC(10,2) NOT NULL, is_paid BOOLEAN NOT NULL DEFAULT FALSE, loan_id BIGINT NOT NULL, FOREIGN KEY (loan_id) REFERENCES loans(loan_id));
+CREATE TABLE reservations(reservation_id INT PRIMARY KEY, rev_date DATE NOT NULL, exp_date DATE NOT NULL, status VARCHAR(20) DEFAULT 'pending' CHECK (status IN ('pending','fulfilled','expired','cancelled')), member_id INT, book_id INT, FOREIGN KEY (member_id) REFERENCES members(member_id), FOREIGN KEY (book_id) REFERENCES books(book_id));
+CREATE TABLE book_reservation_history(history_id INT PRIMARY KEY, old_status VARCHAR(20), new_status VARCHAR(20) NOT NULL, changed_at DATE, reservation_id INT NOT NULL, FOREIGN KEY (reservation_id) REFERENCES reservations(reservation_id));

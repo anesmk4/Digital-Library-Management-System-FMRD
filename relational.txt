@@ -1,0 +1,25 @@
+Books(PK book_id ,isbn ,title ,FK category_id , FK publisher_id)
+
+Publisher(PK publisher_id ,name)
+
+Categories(PK category_id ,name)
+
+Authors(PK author_id ,first_name ,last_name)
+
+Writes(PK book_id ,PK author_id) CK
+
+Reservations(PK reservation_id ,rev_date ,exp_date ,status ,FK member_id ,FK book_id)
+
+Members(PK member_id ,email ,first_name ,last_name)
+
+Staff(PK staff_id ,email ,first_name ,last_name)
+
+Copies(PK copy_id ,status ,barcode ,FK book_id ,FK location_id)
+
+Locations(PK location_id ,shelf)
+
+Loans(PK loan_id ,borrows_date ,deadline ,return_date ,FK member_id ,FK copy_id ,FK processed_by_staff_id)
+
+Penalties(PK penalty_id ,amount ,is_paid ,FK loan_id)
+
+Book_Reservation_History(PK history_id ,old_status ,new_status ,changed_at ,FK reservation_id)
