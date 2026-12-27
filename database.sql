@@ -7,7 +7,87 @@ CREATE TABLE locations(location_id INT PRIMARY KEY, shelf VARCHAR(20) NOT NULL);
 CREATE TABLE books(book_id integer PRIMARY KEY, isbn BIGINT UNIQUE NOT NULL, title varchar(255) NOT NULL, publisher_id INT, FOREIGN KEY (publisher_id) REFERENCES publisher(publisher_id));
 CREATE TABLE writes (book_id INT NOT NULL, author_id INT NOT NULL, PRIMARY KEY (book_id, author_id), FOREIGN KEY (book_id) REFERENCES books(book_id), FOREIGN KEY (author_id) REFERENCES authors(author_id));
 CREATE TABLE copies(copy_id INT PRIMARY KEY, status VARCHAR(20) DEFAULT 'available' CHECK (status IN ('available','borrowed','lost','damaged')), barcode VARCHAR(50) UNIQUE NOT NULL, book_id INT NOT NULL, location_id INT, FOREIGN KEY (book_id) REFERENCES books(book_id), FOREIGN KEY (location_id) REFERENCES locations(location_id));
-CREATE TABLE loans (loan_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, borrows_date DATE NOT NULL, deadline DATE NOT NULL, return_date DATE, member_id INT NOT NULL, copy_id INT NOT NULL, processed_by_staff_id INT NOT NULL, FOREIGN KEY (member_id) REFERENCES members(member_id), FOREIGN KEY (copy_id) REFERENCES copies(copy_id), FOREIGN KEY (processed_by_staff_id) REFERENCES staff(staff_id));
+CREATE TABLE loans (loan_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, borrows_date DATE NOT NULL, deadline DATE NOT NULL CHECK (deadline >=borrows_date), return_date DATE CHECK (return_date IS NULL OR return_date >= borrows_date), member_id INT NOT NULL, copy_id INT NOT NULL, processed_by_staff_id INT NOT NULL, FOREIGN KEY (member_id) REFERENCES members(member_id), FOREIGN KEY (copy_id) REFERENCES copies(copy_id), FOREIGN KEY (processed_by_staff_id) REFERENCES staff(staff_id));
 CREATE TABLE penalties(penalty_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, amount NUMERIC(10,2) NOT NULL, is_paid BOOLEAN NOT NULL DEFAULT FALSE, loan_id BIGINT NOT NULL, FOREIGN KEY (loan_id) REFERENCES loans(loan_id));
 CREATE TABLE reservations(reservation_id INT PRIMARY KEY, rev_date DATE NOT NULL, exp_date DATE NOT NULL, status VARCHAR(20) DEFAULT 'pending' CHECK (status IN ('pending','fulfilled','expired','cancelled')), member_id INT, book_id INT, FOREIGN KEY (member_id) REFERENCES members(member_id), FOREIGN KEY (book_id) REFERENCES books(book_id));
 CREATE TABLE book_reservation_history(history_id INT PRIMARY KEY, old_status VARCHAR(20), new_status VARCHAR(20) NOT NULL, changed_at DATE, reservation_id INT NOT NULL, FOREIGN KEY (reservation_id) REFERENCES reservations(reservation_id));
+
+
+
+CREATE OR REPLACE FUNCTION BORROW_VALIDATE()
+RETURNS TRIGGER 
+LANGUAGE plpgsql 
+AS $$
+DECLARE 
+    copy_status VARCHAR(20);
+BEGIN 
+    SELECT status 
+    INTO copy_status 
+    FROM copies 
+    WHERE copy_id=NEW.copy_id
+    FOR UPDATE;
+    
+    IF copy_status IS DISTINCT FROM 'available' THEN
+        RAISE EXCEPTION 'This copy is not available ';
+    END IF;
+    UPDATE copies 
+    SET status ='borrowed'
+    WHERE copy_id=NEW.copy_id ;
+
+    RETURN NEW ;
+
+END;
+$$; 
+
+CREATE TRIGGER check_validty 
+BEFORE INSERT ON loans
+FOR EACH ROW 
+EXECUTE FUNCTION BORROW_VALIDATE();
+
+
+CREATE OR REPLACE FUNCTION RETURN_PROCESSING()
+RETURNS TRIGGER 
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    UPDATE copies 
+    SET status ='available'
+    WHERE copy_id=NEW.copy_id;
+    
+    RETURN NEW;
+END;
+$$;
+
+
+CREATE TRIGGER return_copy 
+AFTER UPDATE OF return_date ON loans
+FOR EACH ROW 
+WHEN (OLD.return_date IS NULL AND NEW.return_date IS NOT NULL)
+EXECUTE FUNCTION RETURN_PROCESSING();
+
+
+CREATE OR REPLACE FUNCTION Penalty_calc()
+RETURNS TRIGGER 
+LANGUAGE plpgsql 
+AS $$
+DECLARE
+    late_days INT; 
+BEGIN
+    late_days:=NEW.return_date - NEW.deadline ;
+
+    SELECT GREATEST(0,late_days) INTO late_days;
+    IF late_days != 0 THEN 
+    INSERT INTO penalties(amount,loan_id)
+    VALUES (late_days*20,NEW.loan_id);
+    
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER auto_penalty 
+AFTER UPDATE OF return_date ON loans 
+FOR EACH ROW 
+WHEN (OLD.return_date IS NULL AND NEW.return_date IS NOT NULL)
+EXECUTE FUNCTION Penalty_calc();
