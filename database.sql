@@ -1,3 +1,17 @@
+CREATE DATABASE DIGITAL_LIBRARY;
+
+\c DIGITAL_LIBRARY 
+
+
+
+
+
+
+
+
+
+
+
 CREATE TABLE authors(author_id integer PRIMARY KEY, first_name varchar(50) NOT NULL, last_name varchar(50) NOT NULL);
 CREATE TABLE publisher(publisher_id integer PRIMARY KEY, name varchar(50) NOT NULL UNIQUE);
 CREATE TABLE categories(category_id integer PRIMARY KEY, name varchar(50) NOT NULL UNIQUE);
