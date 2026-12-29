@@ -105,3 +105,34 @@ AFTER UPDATE OF return_date ON loans
 FOR EACH ROW 
 WHEN (OLD.return_date IS NULL AND NEW.return_date IS NOT NULL)
 EXECUTE FUNCTION Penalty_calc();
+
+
+CREATE OR REPLACE FUNCTION check_member_state()
+RETURNS TRIGGER AS $$
+    BEGIN 
+        IF EXISTS (
+            SELECT 1 FROM loans
+            WHERE loans.return_date IS NULL AND OLD.member_id = loans.member_id
+            ) 
+                
+            OR EXISTS (
+            SELECT 1 FROM penalties p JOIN loans loan ON ( loan.loan_id = p.loan_id )
+            WHERE p.is_paid IS NOT TRUE AND OLD.member_id = loan.member_id
+            )
+                
+            THEN 
+                RAISE EXCEPTION 'Member can not be deleted (still have deen on him)';
+                
+        END IF;
+
+        RETURN OLD;
+    END;
+        
+$$ LANGUAGE plpgsql;
+
+
+
+CREATE TRIGGER member_deletion_check
+BEFORE DELETE ON members
+FOR EACH ROW 
+EXECUTE FUNCTION check_member_state();
