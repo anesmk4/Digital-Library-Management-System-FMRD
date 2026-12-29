@@ -1,3 +1,9 @@
 SELECT m.member_id, m.email, m.first_name, m.last_name, SUM(p.amount) total_amount FROM members m LEFT JOIN loans l ON m.member_id=l.member_id JOIN penalties p ON l.loan_id=p.loan_id WHERE p.is_paid=false GROUP BY m.member_id ORDER BY total_amount DESC;
 
 SELECT b.book_id, b.title, cat.name, p.name, COUNT(c.copy_id) num_Of_Copies FROM books b JOIN categories cat ON b.category_id=cat.category_id JOIN publisher p ON b.publisher_id=p.publisher_id JOIN copies c ON b.book_id=c.book_id GROUP BY b.book_id, b.title, cat.name, p.name HAVING COUNT(c.copy_id) > 1;
+
+SELECT m.member_id, m.first_name, m.last_name, COUNT(l.loan_id) AS total_loans FROM members m JOIN loans l ON m.member_id = l.member_id GROUP BY m.member_id, m.first_name, m.last_name HAVING COUNT(l.loan_id) > ( SELECT AVG(loan_count) FROM ( SELECT COUNT(loan_id) AS loan_count FROM loans GROUP BY member_id ) AS member_counts ) ORDER BY total_loans DESC;
+
+SELECT loan.loan_id, m.first_name, m.last_name, b.title, c.barcode, loc.shelf, loan.borrows_date, loan.deadline, s.first_name AS staff_f_name, s.last_name AS staff_l_name FROM members m JOIN loans loan ON (m.member_id = loan.member_id) JOIN copies c ON (loan.copy_id = c.copy_id) JOIN books b ON (c.book_id = b.book_id) JOIN locations loc ON (c.location_id = loc.location_id) JOIN staff s ON (loan.processed_by_staff_id = s.staff_id) WHERE (loan.return_date IS NULL AND loan.deadline < CURRENT_DATE) ORDER BY loan.deadline ASC;
+
+SELECT cat.name, COUNT(p.penalty_id) AS penalties_number, COALESCE(SUM(p.amount), 0) AS total_amount, COALESCE(ROUND(AVG(p.amount)::numeric, 2), 0) AS avg_amount FROM categories cat LEFT JOIN books b ON (cat.category_id = b.category_id) LEFT JOIN copies c ON (b.book_id = c.book_id) LEFT JOIN loans loan ON (c.copy_id = loan.copy_id) LEFT JOIN penalties p ON (loan.loan_id = p.loan_id) GROUP BY cat.category_id, cat.name ORDER BY total_amount DESC;
