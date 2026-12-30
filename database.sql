@@ -131,8 +131,47 @@ RETURNS TRIGGER AS $$
 $$ LANGUAGE plpgsql;
 
 
-
 CREATE TRIGGER member_deletion_check
 BEFORE DELETE ON members
 FOR EACH ROW 
 EXECUTE FUNCTION check_member_state();
+
+
+CREATE OR REPLACE FUNCTION validate_data() 
+RETURNS TRIGGER AS $$   
+    BEGIN
+        IF (
+            NEW.borrows_date IS NULL 
+            )
+        THEN NEW.borrows_date := CURRENT_DATE;
+        END IF;
+
+        IF (
+            NEW.deadline IS NULL 
+            )
+        THEN NEW.deadline := NEW.borrows_date + 14;  -- Two weeks after borrowing
+        END IF;
+
+        IF (
+            NEW.deadline <= NEW.borrows_date 
+            )
+        THEN RAISE EXCEPTION 'Deadline must be after the borrow date.';
+        END IF;
+
+
+        IF (
+            NEW.return_date IS NOT NULL AND NEW.return_date < NEW.borrows_date
+            ) 
+        THEN RAISE EXCEPTION 'Return date cannot be before the borrow date';
+        END IF;
+
+        RETURN NEW;
+
+    END;
+
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER validate_data_inserted
+BEFORE INSERT OR UPDATE ON loans
+FOR EACH ROW
+EXECUTE FUNCTION validate_data();
